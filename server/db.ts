@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, timers, Timer, InsertTimer } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -85,4 +85,57 @@ export async function getUser(id: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Timer database helpers
+
+export async function createTimer(timer: InsertTimer): Promise<Timer> {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database not available");
+  }
+
+  await db.insert(timers).values(timer);
+  const result = await db.select().from(timers).where(eq(timers.id, timer.id)).limit(1);
+  
+  if (!result.length) {
+    throw new Error("Failed to create timer");
+  }
+  
+  return result[0];
+}
+
+export async function getTimer(id: string): Promise<Timer | undefined> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot get timer: database not available");
+    return undefined;
+  }
+
+  const result = await db.select().from(timers).where(eq(timers.id, id)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function updateTimer(id: string, updates: Partial<Omit<Timer, 'id' | 'createdAt'>>): Promise<Timer | undefined> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot update timer: database not available");
+    return undefined;
+  }
+
+  await db.update(timers).set({
+    ...updates,
+    updatedAt: new Date(),
+  }).where(eq(timers.id, id));
+
+  return getTimer(id);
+}
+
+export async function deleteTimer(id: string): Promise<void> {
+  const db = await getDb();
+  if (!db) {
+    console.warn("[Database] Cannot delete timer: database not available");
+    return;
+  }
+
+  await db.delete(timers).where(eq(timers.id, id));
+}
+
